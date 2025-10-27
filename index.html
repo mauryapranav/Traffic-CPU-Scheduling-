@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale-1.0">
+    <title>Smart Traffic Control - CPU Scheduling Visualizer</title>
+    <!-- 1. Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 2. Load Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Custom dark-mode scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #374151; } /* gray-700 */
+        ::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 4px; } /* gray-400 */
+        ::-webkit-scrollbar-thumb:hover { background: #d1d5db; } /* gray-300 */
+        
+        /* Ensure canvas is responsive and crisp on all screens */
+        #simulation-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+    </style>
+    <script>
+        // Apply Inter font to the whole site via Tailwind config
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-gray-900 text-gray-200 font-sans antialiased">
+
+    <div class="container mx-auto p-4 md:p-8 min-h-screen">
+        
+        <!-- Header -->
+        <header class="bg-gray-800 shadow-lg rounded-xl p-6 mb-6">
+            <h1 class="text-3xl font-bold text-white">Smart Traffic Control System (4-Way Intersection)</h1>
+            <p class="text-lg text-gray-300">A Visualizer for CPU Scheduling Algorithms</p>
+        </header>
+
+        <!-- ====== Top Section: Inputs & Data ====== -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            
+            <!-- Column 1: Add Vehicle & Metrics -->
+            <div class="flex flex-col gap-6">
+                <!-- Add Vehicle Card -->
+                <div class="bg-gray-800 shadow-lg rounded-xl p-6 flex flex-col gap-6">
+                    <h2 class="text-xl font-semibold text-white mb-2">Add "Vehicle" (Process)</h2>
+                    <form id="add-process-form" class="space-y-4">
+                        <!-- NEW: 2-col layout for name and direction -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="p-name" class="block text-sm font-medium text-gray-300">Vehicle Name</label>
+                                <input type="text" id="p-name" placeholder="e.g., Car" class="mt-1 block w-full px-3 py-2 border border-gray-600 bg-gray-700 text-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm placeholder-gray-400">
+                            </div>
+                            <div>
+                                <label for="p-direction" class="block text-sm font-medium text-gray-300">Direction</label>
+                                <select id="p-direction" class="mt-1 block w-full px-3 py-2 border border-gray-600 bg-gray-700 text-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                                    <option value="north">North</option>
+                                    <option value="south">South</option>
+                                    <option value="east">East</option>
+                                    <option value="west">West</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="p-arrival" class="block text-sm font-medium text-gray-300">Arrival Time</label>
+                            <input type="number" id="p-arrival" min="0" value="0" class="mt-1 block w-full px-3 py-2 border border-gray-600 bg-gray-700 text-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                        </div>
+                        <div>
+                            <label for="p-burst" class="block text-sm font-medium text-gray-300">"Crossing" Time (Burst)</label>
+                            <input type="number" id="p-burst" min="1" value="1" class="mt-1 block w-full px-3 py-2 border border-gray-600 bg-gray-700 text-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                        </div>
+                        <div>
+                            <label for="p-priority" class="block text-sm font-medium text-gray-300">Priority (1 = Ambulance)</label>
+                            <input type="number" id="p-priority" min="1" value="10" class="mt-1 block w-full px-3 py-2 border border-gray-600 bg-gray-700 text-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-md shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-800 transition duration-150">
+                            Add Vehicle to Queue
+                        </button>
+                    </form>
+                </div>
+                
+                <!-- Performance Metrics Card -->
+                <div class="bg-gray-800 shadow-lg rounded-xl p-6 flex flex-col gap-4">
+                    <h2 class="text-xl font-semibold text-white mb-2">Performance Metrics</h2>
+                    <div class="bg-blue-900 border border-blue-700 rounded-lg p-4">
+                        <h3 class="text-sm font-medium text-blue-200">Average Turnaround Time</h3>
+                        <p id="avg-tat" class="text-2xl font-semibold text-blue-100">0.00</p>
+                    </div>
+                     <div class="bg-green-900 border border-green-700 rounded-lg p-4">
+                        <h3 class="text-sm font-medium text-green-200">Average Waiting Time</h3>
+                        <p id="avg-wt" class="text-2xl font-semibold text-green-100">0.00</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 2: Queues & Results -->
+            <div class="flex flex-col gap-6">
+                <!-- NEW: Vehicle Queues Card (2x2 Grid) -->
+                <div class="bg-gray-800 shadow-lg rounded-xl p-6">
+                    <h2 class="text-xl font-semibold text-white mb-4">Vehicle Queues</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- North Queue -->
+                        <div class="bg-gray-700 rounded-lg p-3">
+                            <h3 class="text-lg font-semibold text-blue-300 mb-2">North Queue</h3>
+                            <div class="overflow-auto max-h-40 text-sm">
+                                <table class="min-w-full">
+                                    <tbody id="north-queue-list"><!-- JS will populate --></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <!-- South Queue -->
+                        <div class="bg-gray-700 rounded-lg p-3">
+                            <h3 class="text-lg font-semibold text-blue-300 mb-2">South Queue</h3>
+                            <div class="overflow-auto max-h-40 text-sm">
+                                <table class="min-w-full">
+                                    <tbody id="south-queue-list"><!-- JS will populate --></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <!-- East Queue -->
+                        <div class="bg-gray-700 rounded-lg p-3">
+                            <h3 class="text-lg font-semibold text-blue-300 mb-2">East Queue</h3>
+                            <div class="overflow-auto max-h-40 text-sm">
+                                <table class="min-w-full">
+                                    <tbody id="east-queue-list"><!-- JS will populate --></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <!-- West Queue -->
+                        <div class="bg-gray-700 rounded-lg p-3">
+                            <h3 class="text-lg font-semibold text-blue-300 mb-2">West Queue</h3>
+                            <div class="overflow-auto max-h-40 text-sm">
+                                <table class="min-w-full">
+                                    <tbody id="west-queue-list"><!-- JS will populate --></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Table Card -->
+                <div class="bg-gray-800 shadow-lg rounded-xl p-6">
+                    <h2 class="text-xl font-semibold text-white mb-4">Vehicle Log (Results)</h2>
+                     <div class="overflow-auto max-h-64">
+                        <table class="min-w-full divide-y divide-gray-700">
+                            <thead class="bg-gray-700 sticky top-0">
+                                <tr>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Vehicle</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Dir.</th> <!-- NEW -->
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Compl.</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">TAT</th>
+                                    <th class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">WT</th>
+                                </tr>
+                            </thead>
+                            <tbody id="results-table" class="bg-gray-800 divide-y divide-gray-700">
+                                <!-- JS will populate this -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== Bottom Section: Live Simulation & Controls ====== -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Column 1: Simulation -->
+            <div class="bg-gray-800 shadow-lg rounded-xl p-6 lg:col-span-2">
+                <h2 class="text-xl font-semibold text-white mb-4">Live Traffic Simulation</h2>
+                
+                <!-- Canvas Container -->
+                <div class="w-full bg-gray-900 rounded-lg overflow-hidden border-2 border-gray-700" style="height: 400px;">
+                    <canvas id="simulation-canvas"></canvas>
+                </div>
+                
+                <!-- Simulation Stats -->
+                <div class="mt-4 flex flex-col md:flex-row justify-between items-center gap-2">
+                    <p class="text-lg font-semibold text-gray-200">Simulation Time: <span id="sim-time" class="font-mono text-blue-400">0.0</span>s</p>
+                    <p id="sim-status" class="text-lg font-semibold text-gray-400">Status: Idle</p>
+                    <div class="flex items-center gap-2">
+                        <label for="sim-speed" class="text-sm font-medium text-gray-300">Speed:</label>
+                        <input type="range" id="sim-speed" min="0.5" max="5" value="1" step="0.5" class="w-24">
+                        <span id="sim-speed-label" class="text-sm font-mono text-gray-300">1.0x</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Column 2: Controls -->
+            <div class="bg-gray-800 shadow-lg rounded-xl p-6 flex flex-col gap-6 lg:col-span-1">
+                <!-- Simulation Controls -->
+                <h2 class="text-xl font-semibold text-white mb-4">Intersection Controls</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label for="algorithm" class="block text-sm font-medium text-gray-300">Scheduling Algorithm</label>
+                        <select id="algorithm" class="mt-1 block w-full px-3 py-2 border border-gray-600 bg-gray-700 text-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                            <option value="fcfs">First-Come, First-Served (FCFS)</option>
+                            <option value="sjf_np">Shortest-Job-First (Non-Preemptive)</option>
+                            <option value="priority_np">Priority (Non-Preemptive)</option>
+                            <option value="rr">Round Robin</option>
+                        </select>
+                    </div>
+                    <div id="rr-quantum-group" class="hidden">
+                         <label for="rr-quantum" class="block text-sm font-medium text-gray-300">"Green Light" Time (Quantum)</label>
+                        <input type="number" id="rr-quantum" min="1" value="2" class="mt-1 block w-full px-3 py-2 border border-gray-600 bg-gray-700 text-white rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm">
+                    </div>
+                    <button id="run-simulation" class="w-full bg-green-600 text-white font-semibold py-2 px-4 rounded-md shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 focus:ring-offset-gray-800 transition duration-150">
+                        Run Simulation
+                    </button>
+                    <button id="reset-simulation" class="w-full bg-red-600 text-white font-semibold py-2 px-4 rounded-md shadow-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 focus:ring-offset-gray-800 transition duration-150">
+                        Reset All
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Message Modal -->
+        <div id="message-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 overflow-y-auto h-full w-full hidden z-50">
+            <div class="relative top-20 mx-auto p-5 border border-gray-700 w-96 shadow-lg rounded-xl bg-gray-800">
+                <div class="mt-3 text-center">
+                    <h3 class="text-lg leading-6 font-medium text-white" id="message-title">Error</h3>
+                    <div class="mt-2 px-7 py-3">
+                        <p class="text-sm text-gray-300" id="message-body">Please fill all fields.</p>
+                    </div>
+                    <div class="items-center px-4 py-3">
+                        <button id="close-modal" class="px-4 py-2 bg-blue-600 text-white text-base font-medium rounded-md w-full shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-gray-800">
+                            OK
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Elements ---
+            const addProcessForm = document.getElementById('add-process-form');
+            // NEW: 4 Queue List Elements
+            const northQueueList = document.getElementById('north-queue-list');
+            const southQueueList = document.getElementById('south-queue-list');
+            const eastQueueList = document.getElementById('east-queue-list');
+            const westQueueList = document.getElementById('west-queue-list');
+            
+            const algorithmSelect = document.getElementById('algorithm');
+            const rrQuantumGroup = document.getElementById('rr-quantum-group');
+            const runButton = document.getElementById('run-simulation');
+            const resetButton = document.getElementById('reset-simulation');
+            
+            const resultsTable = document.getElementById('results-table');
+            const avgTatEl = document.getElementById('avg-tat');
+            const avgWtEl = document.getElementById('avg-wt');
+
+            const messageModal = document.getElementById('message-modal');
+            const messageTitle = document.getElementById('message-title');
+            const messageBody = document.getElementById('message-body');
+            const closeModal = document.getElementById('close-modal');
+
+            const canvas = document.getElementById('simulation-canvas');
+            const ctx = canvas.getContext('2d');
+            const simTimeEl = document.getElementById('sim-time');
+            const simStatusEl = document.getElementById('sim-status');
+            const simSpeedSlider = document.getElementById('sim-speed');
+            const simSpeedLabel = document.getElementById('sim-speed-label');
+
+            // --- State ---
+            let processList = [];
+            let processIdCounter = 1;
+            const ganttColors = {
+                'bg-blue-500': '#3b82f6', 'bg-green-500': '#22c55e', 'bg-red-500': '#ef4444', 
+                'bg-yellow-500': '#eab308', 'bg-purple-500': '#a855f7', 'bg-pink-500': '#ec4899', 
+                'bg-indigo-500': '#6366f1', 'bg-teal-500': '#14b8a6', 'bg-orange-500': '#f97316', 
+                'bg-cyan-500': '#06b6d4'
+            };
+            const colorKeys = Object.keys(ganttColors);
+            
+            let animationFrameId = null;
+            let simulationRunning = false;
+            let simulationSpeed = 1.0;
+            let animationState = {
+                ganttData: [],
+                cars: [], // Will now store { ...process, x, y, angle, status }
+                startTime: 0,
+                ganttIndex: 0,
+                simulationClock: 0,
+                lastTimestamp: 0,
+                completedProcesses: []
+            };
+
+            // --- Modal Functions ---
+            function showModal(title, message) {
+                messageTitle.textContent = title;
+                messageBody.textContent = message;
+                messageModal.classList.remove('hidden');
+            }
+            closeModal.addEventListener('click', () => messageModal.classList.add('hidden'));
+
+            // --- Utility Functions ---
+            function clearOutputs() {
+                resultsTable.innerHTML = '';
+                avgTatEl.textContent = '0.00';
+                avgWtEl.textContent = '0.00';
+                simTimeEl.textContent = '0.0';
+                simStatusEl.textContent = 'Status: Idle';
+                simStatusEl.className = 'text-lg font-semibold text-gray-400';
+            }
+
+            // NEW: Function to update all 4 queue tables
+            function updateVehicleQueues() {
+                northQueueList.innerHTML = '';
+                southQueueList.innerHTML = '';
+                eastQueueList.innerHTML = '';
+                westQueueList.innerHTML = '';
+                
+                const lists = {
+                    north: northQueueList,
+                    south: southQueueList,
+                    east: eastQueueList,
+                    west: westQueueList
+                };
+
+                const uncompleted = [...processList].filter(p => !p.isCompleted);
+
+                // Sort by arrival time for display
+                uncompleted.sort((a, b) => a.arrival - b.arrival);
+
+                uncompleted.forEach(p => {
+                    const queueTable = lists[p.direction];
+                    if (!queueTable) return;
+                    
+                    const row = document.createElement('tr');
+                    const colorHex = ganttColors[p.colorClass];
+                    // A more compact row for the smaller tables
+                    row.innerHTML = `
+                        <td class="pr-2 py-1 whitespace-nowrap text-gray-100 flex items-center">
+                            <span class="w-3 h-3 rounded-full mr-2" style="background-color: ${colorHex}"></span>
+                            ${p.name} (P${p.id})
+                        </td>
+                        <td class="px-2 py-1 whitespace-nowrap text-gray-400">AT: ${p.arrival}</td>
+                        <td class="px-2 py-1 whitespace-nowrap text-gray-400">BT: ${p.burst}</td>
+                        <td class="pl-2 py-1 whitespace-nowrap text-gray-400">Pri: ${p.priority}</td>
+                    `;
+                    queueTable.appendChild(row);
+                });
+            }
+            
+            // Linear interpolation
+            function lerp(a, b, t) {
+                return a + (b - a) * t;
+            }
+
+            // --- Event Listeners ---
+            addProcessForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (simulationRunning) {
+                    showModal('Error', 'Cannot add vehicles while simulation is running.');
+                    return;
+                }
+                const name = document.getElementById('p-name').value.trim();
+                const direction = document.getElementById('p-direction').value; // NEW
+                const arrival = parseInt(document.getElementById('p-arrival').value);
+                const burst = parseInt(document.getElementById('p-burst').value);
+                const priority = parseInt(document.getElementById('p-priority').value);
+
+                if (!name || isNaN(arrival) || isNaN(burst) || isNaN(priority)) {
+                    showModal('Error', 'Please fill in all fields with valid numbers.');
+                    return;
+                }
+                if (burst <= 0) {
+                     showModal('Error', 'Crossing (Burst) Time must be greater than 0.');
+                     return;
+                }
+
+                const colorClass = colorKeys[processIdCounter % colorKeys.length];
+                processList.push({
+                    id: processIdCounter,
+                    name: name,
+                    direction: direction, // NEW
+                    arrival: arrival,
+                    burst: burst,
+                    priority: priority,
+                    remaining: burst,
+                    colorClass: colorClass,
+                    colorHex: ganttColors[colorClass],
+                    isCompleted: false,
+                    completionTime: 0,
+                    turnaroundTime: 0,
+                    waitingTime: 0,
+                });
+
+                processIdCounter++;
+                updateVehicleQueues(); // UPDATED
+                addProcessForm.reset();
+                // Reset defaults
+                document.getElementById('p-name').value = '';
+                document.getElementById('p-direction').value = 'north';
+                document.getElementById('p-arrival').value = 0;
+                document.getElementById('p-burst').value = 1;
+                document.getElementById('p-priority').value = 10;
+            });
+
+            algorithmSelect.addEventListener('change', () => {
+                rrQuantumGroup.classList.toggle('hidden', algorithmSelect.value !== 'rr');
+            });
+            
+            simSpeedSlider.addEventListener('input', (e) => {
+                simulationSpeed = parseFloat(e.target.value);
+                simSpeedLabel.textContent = `${simulationSpeed.toFixed(1)}x`;
+            });
+
+            resetButton.addEventListener('click', () => {
+                stopAnimation();
+                processList = [];
+                processIdCounter = 1;
+                clearOutputs();
+                updateVehicleQueues(); // UPDATED
+                resizeCanvas();
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                drawIntersection(ctx, canvas.width, canvas.height, null); // UPDATED
+            });
+            
+            function stopAnimation() {
+                if (animationFrameId) {
+                    cancelAnimationFrame(animationFrameId);
+                    animationFrameId = null;
+                }
+                simulationRunning = false;
+                // Check if it was paused (not finished)
+                if(animationState.ganttIndex >= 0 && animationState.ganttIndex < animationState.ganttData.length) {
+                    simStatusEl.textContent = 'Status: Paused';
+                    simStatusEl.className = 'text-lg font-semibold text-yellow-400';
+                }
+            }
+
+            runButton.addEventListener('click', () => {
+                if (simulationRunning) {
+                     // Resume
+                     simulationRunning = true;
+                     animationFrameId = requestAnimationFrame(animationLoop);
+                     simStatusEl.textContent = 'Status: Running';
+                     simStatusEl.className = 'text-lg font-semibold text-green-400';
+                     animationState.startTime = performance.now() - (animationState.simulationClock * 1000 / simulationSpeed);
+                     animationState.lastTimestamp = performance.now();
+                     return;
+                }
+                
+                if (processList.length === 0) {
+                    showModal('Error', 'Please add at least one "Vehicle" (Process) to the queue.');
+                    return;
+                }
+
+                processList.forEach(p => {
+                    p.remaining = p.burst;
+                    p.isCompleted = false;
+                    p.completionTime = 0;
+                    p.turnaroundTime = 0;
+                    p.waitingTime = 0;
+                });
+
+                let processes = JSON.parse(JSON.stringify(processList));
+                let completedProcesses = [];
+                let ganttData = [];
+                
+                const algorithm = algorithmSelect.value;
+                
+                // SCHEDULING LOGIC (Globally-scoped, process-based)
+                // This logic is unchanged, as the scheduler picks the highest priority
+                // process *regardless* of its lane. The animation will handle the visuals.
+                switch (algorithm) {
+                    case 'fcfs': completedProcesses = runFCFS(processes, ganttData); break;
+                    case 'sjf_np': completedProcesses = runSJF_NP(processes, ganttData); break;
+                    case 'priority_np': completedProcesses = runPriority_NP(processes, ganttData); break;
+                    case 'rr':
+                        const quantum = parseInt(document.getElementById('rr-quantum').value);
+                        if (isNaN(quantum) || quantum <= 0) {
+                             showModal('Error', 'Please enter a valid Time Quantum > 0 for Round Robin.');
+                             return;
+                        }
+                        completedProcesses = runRR(processes, ganttData, quantum);
+                        break;
+                }
+
+                clearOutputs();
+                calculateMetrics(completedProcesses);
+                displayResults(completedProcesses); // UPDATED
+                
+                startAnimation(ganttData, completedProcesses); // UPDATED
+            });
+
+            // --- Scheduling Algorithms (Unchanged, operate on global ready queue) ---
+            // This design is simple and powerful. The "smart" scheduler picks the
+            // most important process from ALL lanes, and the animation
+            // gives that process's lane the "green light".
+            
+            function runFCFS(processes, ganttData) {
+                // FCFS sorts by arrival time
+                processes.sort((a, b) => a.arrival - b.arrival);
+                let currentTime = 0;
+                let completed = [];
+                for (const p of processes) {
+                    if (currentTime < p.arrival) {
+                        ganttData.push({ id: -1, name: "Idle", start: currentTime, end: p.arrival, colorHex: '#4b5563' });
+                        currentTime = p.arrival;
+                    }
+                    const startTime = currentTime;
+                    p.completionTime = startTime + p.burst;
+                    p.turnaroundTime = p.completionTime - p.arrival;
+                    p.waitingTime = p.turnaroundTime - p.burst;
+                    currentTime = p.completionTime;
+                    // Store direction in ganttData for the animation
+                    ganttData.push({ id: p.id, name: `P${p.id}`, start: startTime, end: currentTime, colorHex: p.colorHex, direction: p.direction });
+                    completed.push(p);
+                }
+                return completed;
+            }
+
+            function runSJF_NP(processes, ganttData) {
+                let currentTime = 0;
+                let completed = [];
+                let n = processes.length;
+                let readyQueue = [];
+                while (completed.length < n) {
+                    // Add all arrived processes to ready queue
+                    for (let p of processes) {
+                        if (p.arrival <= currentTime && !p.isCompleted && !readyQueue.includes(p)) {
+                            readyQueue.push(p);
+                        }
+                    }
+                    if (readyQueue.length === 0) {
+                        let nextArrival = Infinity;
+                        for (let p of processes) {
+                            if (!p.isCompleted) nextArrival = Math.min(nextArrival, p.arrival);
+                        }
+                        if (nextArrival === Infinity) break; 
+                        ganttData.push({ id: -1, name: "Idle", start: currentTime, end: nextArrival, colorHex: '#4b5563', direction: null });
+                        currentTime = nextArrival;
+                        continue;
+                    }
+                    // SJF: Sort ready queue by burst time
+                    readyQueue.sort((a, b) => a.burst - b.burst);
+                    
+                    let currentProcess = readyQueue.shift();
+                    currentProcess.isCompleted = true;
+                    
+                    const startTime = currentTime;
+                    currentProcess.completionTime = startTime + currentProcess.burst;
+                    currentProcess.turnaroundTime = currentProcess.completionTime - currentProcess.arrival;
+                    currentProcess.waitingTime = currentProcess.turnaroundTime - currentProcess.burst;
+                    currentTime = currentProcess.completionTime;
+                    
+                    ganttData.push({ id: currentProcess.id, name: `P${currentProcess.id}`, start: startTime, end: currentTime, colorHex: currentProcess.colorHex, direction: currentProcess.direction });
+                    completed.push(currentProcess);
+                }
+                return completed;
+            }
+
+            function runPriority_NP(processes, ganttData) {
+                 let currentTime = 0;
+                let completed = [];
+                let n = processes.length;
+                let readyQueue = [];
+                while (completed.length < n) {
+                    for (let p of processes) {
+                        if (p.arrival <= currentTime && !p.isCompleted && !readyQueue.includes(p)) {
+                            readyQueue.push(p);
+                        }
+                    }
+                    if (readyQueue.length === 0) {
+                        let nextArrival = Infinity;
+                        for (let p of processes) {
+                            if (!p.isCompleted) nextArrival = Math.min(nextArrival, p.arrival);
+                        }
+                        if (nextArrival === Infinity) break;
+                        ganttData.push({ id: -1, name: "Idle", start: currentTime, end: nextArrival, colorHex: '#4b5563', direction: null });
+                        currentTime = nextArrival;
+                        continue;
+                    }
+                    // Priority: Sort ready queue by priority
+                    readyQueue.sort((a, b) => a.priority - b.priority);
+                    
+                    let currentProcess = readyQueue.shift();
+                    currentProcess.isCompleted = true;
+
+                    const startTime = currentTime;
+                    currentProcess.completionTime = startTime + currentProcess.burst;
+                    currentProcess.turnaroundTime = currentProcess.completionTime - currentProcess.arrival;
+                    currentProcess.waitingTime = currentProcess.turnaroundTime - currentProcess.burst;
+                    currentTime = currentProcess.completionTime;
+                    
+                    ganttData.push({ id: currentProcess.id, name: `P${currentProcess.id}`, start: startTime, end: currentTime, colorHex: currentProcess.colorHex, direction: currentProcess.direction });
+                    completed.push(currentProcess);
+                }
+                return completed;
+            }
+
+            function runRR(processes, ganttData, quantum) {
+                let currentTime = 0;
+                let completed = [];
+                let n = processes.length;
+                let readyQueue = [];
+                processes.sort((a, b) => a.arrival - b.arrival);
+                let processIndex = 0;
+                
+                while(completed.length < n) {
+                    // Add newly arrived processes to the *end* of the ready queue
+                    while(processIndex < n && processes[processIndex].arrival <= currentTime) {
+                        readyQueue.push(processes[processIndex]);
+                        processIndex++;
+                    }
+                    
+                    if (readyQueue.length === 0) {
+                        if (processIndex < n) {
+                            const nextArrivalTime = processes[processIndex].arrival;
+                            ganttData.push({ id: -1, name: "Idle", start: currentTime, end: nextArrivalTime, colorHex: '#4b5563', direction: null });
+                            currentTime = nextArrivalTime;
+                        } else {
+                            break;
+                        }
+                        continue;
+                    }
+                    
+                    let currentProcess = readyQueue.shift();
+                    const startTime = currentTime;
+                    
+                    if (currentProcess.remaining <= quantum) {
+                        currentTime += currentProcess.remaining;
+                        currentProcess.remaining = 0;
+                        currentProcess.isCompleted = true;
+                        currentProcess.completionTime = currentTime;
+                        currentProcess.turnaroundTime = currentProcess.completionTime - currentProcess.arrival;
+                        currentProcess.waitingTime = currentProcess.turnaroundTime - currentProcess.burst;
+                        completed.push(currentProcess);
+                        ganttData.push({ id: currentProcess.id, name: `P${currentProcess.id}`, start: startTime, end: currentTime, colorHex: currentProcess.colorHex, direction: currentProcess.direction });
+                    } else {
+                        currentTime += quantum;
+                        currentProcess.remaining -= quantum;
+                        ganttData.push({ id: currentProcess.id, name: `P${currentProcess.id}`, start: startTime, end: currentTime, colorHex: currentProcess.colorHex, direction: currentProcess.direction });
+                    }
+                    
+                    // Add processes that arrived *during* this quantum
+                    while(processIndex < n && processes[processIndex].arrival <= currentTime) {
+                        readyQueue.push(processes[processIndex]);
+                        processIndex++;
+                    }
+                    
+                    // Add the current process back to the end if not finished
+                    if (currentProcess.remaining > 0) {
+                        readyQueue.push(currentProcess);
+                    }
+                }
+                return completed;
+            }
+
+            // --- Display Functions ---
+            function calculateMetrics(completedProcesses) {
+                let totalTat = 0;
+                let totalWt = 0;
+                if (completedProcesses.length === 0) return;
+                
+                completedProcesses.forEach(p => {
+                    totalTat += p.turnaroundTime;
+                    totalWt += p.waitingTime;
+                });
+                
+                avgTatEl.textContent = (totalTat / completedProcesses.length).toFixed(2);
+                avgWtEl.textContent = (totalWt / completedProcesses.length).toFixed(2);
+            }
+
+            function displayResults(completedProcesses) {
+                completedProcesses.sort((a, b) => a.id - b.id);
+                resultsTable.innerHTML = '';
+                
+                completedProcesses.forEach(p => {
+                    const row = document.createElement('tr');
+                    const originalProcess = processList.find(op => op.id === p.id);
+                    row.innerHTML = `
+                        <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-100">${originalProcess.name} (P${p.id})</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-400 uppercase">${p.direction.charAt(0)}</td> <!-- NEW -->
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-400">${p.completionTime}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-400">${p.turnaroundTime}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-400">${p.waitingTime}</td>
+                    `;
+                    resultsTable.appendChild(row);
+                });
+            }
+
+            // --- NEW Animation & Canvas Functions ---
+            
+            function resizeCanvas() {
+                const parent = canvas.parentElement;
+                if (!parent) return;
+                canvas.width = parent.clientWidth;
+                canvas.height = parent.clientHeight;
+            }
+
+            // NEW: Draws the 4-way intersection and traffic lights
+            function drawIntersection(ctx, w, h, activeDirection) {
+                const roadWidth = 60;
+                const intersectionSize = roadWidth + 10; // A bit larger
+                const centerX = w / 2;
+                const centerY = h / 2;
+
+                const roadColor = '#374151'; // gray-700
+                const lineColor = '#eab308'; // yellow-500
+                const stopLineColor = 'white';
+                
+                // --- Draw Roads ---
+                // Vertical Road (N/S)
+                ctx.fillStyle = roadColor;
+                ctx.fillRect(centerX - roadWidth / 2, 0, roadWidth, h);
+                // Horizontal Road (E/W)
+                ctx.fillRect(0, centerY - roadWidth / 2, w, roadWidth);
+
+                // --- Draw Center Lines ---
+                ctx.strokeStyle = lineColor;
+                ctx.lineWidth = 3;
+                ctx.setLineDash([10, 10]);
+                // Vert line
+                ctx.beginPath();
+                ctx.moveTo(centerX, 0);
+                ctx.lineTo(centerX, centerY - intersectionSize / 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY + intersectionSize / 2);
+                ctx.lineTo(centerX, h);
+                ctx.stroke();
+                // Horiz line
+                ctx.beginPath();
+                ctx.moveTo(0, centerY);
+                ctx.lineTo(centerX - intersectionSize / 2, centerY);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(centerX + intersectionSize / 2, centerY);
+                ctx.lineTo(w, centerY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                
+                // --- Draw Stop Lines & Traffic Lights ---
+                const stopDist = intersectionSize / 2 + 5;
+                const lightDist = stopDist + 15;
+                const lightSize = 8;
+                
+                // Helper to draw a light
+                const drawLight = (x, y, color) => {
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(x, y, lightSize, 0, 2 * Math.PI);
+                    ctx.fill();
+                    ctx.strokeStyle = '#1f2937'; // gray-800 border
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                };
+
+                const red = '#ef4444';
+                const green = '#22c55e';
+                
+                // North
+                ctx.strokeStyle = stopLineColor;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(centerX - roadWidth / 2, centerY - stopDist);
+                ctx.lineTo(centerX + roadWidth / 2, centerY - stopDist);
+                ctx.stroke();
+                drawLight(centerX + roadWidth / 2 + lightSize, centerY - lightDist, activeDirection === 'north' ? green : red);
+
+                // South
+                ctx.beginPath();
+                ctx.moveTo(centerX - roadWidth / 2, centerY + stopDist);
+                ctx.lineTo(centerX + roadWidth / 2, centerY + stopDist);
+                ctx.stroke();
+                drawLight(centerX - roadWidth / 2 - lightSize, centerY + lightDist, activeDirection === 'south' ? green : red);
+                
+                // East
+                ctx.beginPath();
+                ctx.moveTo(centerX + stopDist, centerY - roadWidth / 2);
+                ctx.lineTo(centerX + stopDist, centerY + roadWidth / 2);
+                ctx.stroke();
+                drawLight(centerX + lightDist, centerY + roadWidth / 2 + lightSize, activeDirection === 'east' ? green : red);
+
+                // West
+                ctx.beginPath();
+                ctx.moveTo(centerX - stopDist, centerY - roadWidth / 2);
+                ctx.lineTo(centerX - stopDist, centerY + roadWidth / 2);
+                ctx.stroke();
+                drawLight(centerX - lightDist, centerY - roadWidth / 2 - lightSize, activeDirection === 'west' ? green : red);
+            }
+            
+            // NEW: Draws a rotated car
+            function drawCar(ctx, car) {
+                const carW = 30;
+                const carH = 15;
+                
+                ctx.save();
+                ctx.translate(car.x, car.y);
+                ctx.rotate(car.angle);
+                
+                // Body
+                ctx.fillStyle = car.colorHex;
+                ctx.fillRect(-carW / 2, -carH / 2, carW, carH);
+                ctx.strokeStyle = '#111827';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(-carW / 2, -carH / 2, carW, carH);
+                
+                // Name
+                ctx.fillStyle = 'white';
+                ctx.font = '9px Inter';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`P${car.id}`, 0, 0);
+                
+                ctx.restore();
+            }
+            
+            // NEW: Get positions based on canvas size
+            function getLanePositions(w, h) {
+                const roadWidth = 60;
+                const intersectionSize = roadWidth + 10;
+                const centerX = w / 2;
+                const centerY = h / 2;
+                const stopDist = intersectionSize / 2 + 25; // 25 = carW/2 + margin
+                const carOffset = roadWidth / 4;
+                
+                return {
+                    'north': {
+                        stop:   { x: centerX + carOffset, y: centerY - stopDist },
+                        start:  { x: centerX + carOffset, y: centerY - stopDist },
+                        end:    { x: centerX + carOffset, y: centerY + stopDist },
+                        exit:   { x: centerX + carOffset, y: h + 20 },
+                        angle:  Math.PI / 2
+                    },
+                    'south': {
+                        stop:   { x: centerX - carOffset, y: centerY + stopDist },
+                        start:  { x: centerX - carOffset, y: centerY + stopDist },
+                        end:    { x: centerX - carOffset, y: centerY - stopDist },
+                        exit:   { x: centerX - carOffset, y: -20 },
+                        angle:  -Math.PI / 2
+                    },
+                    'east': {
+                        stop:   { x: centerX + stopDist, y: centerY - carOffset },
+                        start:  { x: centerX + stopDist, y: centerY - carOffset },
+                        end:    { x: centerX - stopDist, y: centerY - carOffset },
+                        exit:   { x: -20, y: centerY - carOffset },
+                        angle:  Math.PI
+                    },
+                    'west': {
+                        stop:   { x: centerX - stopDist, y: centerY + carOffset },
+                        start:  { x: centerX - stopDist, y: centerY + carOffset },
+                        end:    { x: centerX + stopDist, y: centerY + carOffset },
+                        exit:   { x: w + 20, y: centerY + carOffset },
+                        angle:  0
+                    }
+                };
+            }
+
+            function startAnimation(ganttData, completedProcesses) {
+                resizeCanvas();
+                const w = canvas.width;
+                const h = canvas.height;
+                const positions = getLanePositions(w, h);
+                
+                let cars = processList.map(p => {
+                    const original = completedProcesses.find(cp => cp.id === p.id);
+                    const pos = positions[p.direction].stop; // Start at stop line
+                    return {
+                        ...p,
+                        completionTime: original.completionTime,
+                        x: pos.x,
+                        y: pos.y,
+                        angle: positions[p.direction].angle,
+                        status: 'initial' // 'initial', 'waiting', 'moving', 'finished'
+                    };
+                });
+
+                animationState = {
+                    ganttData: ganttData,
+                    cars: cars,
+                    startTime: performance.now(),
+                    lastTimestamp: performance.now(),
+                    ganttIndex: 0,
+                    simulationClock: 0,
+                    completedProcesses: completedProcesses
+                };
+
+                simulationRunning = true;
+                simStatusEl.textContent = 'Status: Running';
+                simStatusEl.className = 'text-lg font-semibold text-green-400';
+                
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                animationFrameId = requestAnimationFrame(animationLoop);
+            }
+            
+            function animationLoop(timestamp) {
+                if (!simulationRunning) return;
+
+                // --- 1. Update Simulation Clock ---
+                const elapsed = (timestamp - animationState.lastTimestamp) * simulationSpeed;
+                animationState.lastTimestamp = timestamp;
+                animationState.simulationClock += elapsed / 1000.0;
+                
+                const simClock = animationState.simulationClock;
+                simTimeEl.textContent = simClock.toFixed(1);
+
+                // --- 2. Find Current Gantt Block ---
+                let simulationJustEnded = false;
+                if (animationState.ganttIndex >= animationState.ganttData.length) {
+                    stopAnimation();
+                    simStatusEl.textContent = 'Status: Finished';
+                    simStatusEl.className = 'text-lg font-semibold text-blue-400';
+                    simulationJustEnded = true;
+                }
+
+                let currentBlock = animationState.ganttData[animationState.ganttIndex];
+                
+                while (!simulationJustEnded && simClock >= currentBlock.end) {
+                    let finishedCar = animationState.cars.find(c => c.id === currentBlock.id);
+                    if(finishedCar) {
+                         if (simClock >= finishedCar.completionTime) {
+                             finishedCar.status = 'finished';
+                         } else {
+                             finishedCar.status = 'waiting'; // Preempted
+                         }
+                    }
+                    
+                    animationState.ganttIndex++;
+                    if (animationState.ganttIndex >= animationState.ganttData.length) {
+                        stopAnimation();
+                        simStatusEl.textContent = 'Status: Finished';
+                        simStatusEl.className = 'text-lg font-semibold text-blue-400';
+                        simulationJustEnded = true;
+                        break;
+                    }
+                    currentBlock = animationState.ganttData[animationState.ganttIndex];
+                }
+                
+                // --- 3. Clear and Redraw Canvas ---
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                const activeDirection = (!simulationJustEnded && currentBlock) ? currentBlock.direction : null;
+                drawIntersection(ctx, canvas.width, canvas.height, activeDirection);
+
+                // --- 4. Update and Draw Cars ---
+                const w = canvas.width;
+                const h = canvas.height;
+                const positions = getLanePositions(w, h);
+                const activeProcessId = (!simulationJustEnded && currentBlock) ? currentBlock.id : -1;
+                
+                let waitingCounts = { north: 0, south: 0, east: 0, west: 0 };
+
+                animationState.cars.forEach(car => {
+                    // Update status
+                    if (car.status === 'finished') {
+                        // Stay finished
+                    } else if (simClock >= car.completionTime) {
+                        car.status = 'finished';
+                    } else if (car.id === activeProcessId) {
+                        car.status = 'moving';
+                    } else if (simClock >= car.arrival && car.status === 'initial') {
+                        car.status = 'waiting';
+                    } else if (car.status === 'moving' && car.id !== activeProcessId) {
+                        car.status = 'waiting'; // Preempted
+                    }
+                    
+                    // Update position
+                    const pos = positions[car.direction];
+                    switch (car.status) {
+                        case 'initial':
+                            // Don't draw yet
+                            car.x = -1000; car.y = -1000;
+                            break;
+                        case 'waiting':
+                            // Stack cars at stop line
+                            let stackOffset = waitingCounts[car.direction] * 40; // 40 = carW + margin
+                            if (car.direction === 'north') car.y = pos.stop.y - stackOffset;
+                            else if (car.direction === 'south') car.y = pos.stop.y + stackOffset;
+                            else if (car.direction === 'east') car.x = pos.stop.x + stackOffset;
+                            else if (car.direction === 'west') car.x = pos.stop.x - stackOffset;
+                            
+                            if(car.direction === 'north' || car.direction === 'south') car.x = pos.stop.x;
+                            else if (car.direction === 'east' || car.direction === 'west') car.y = pos.stop.y;
+
+                            waitingCounts[car.direction]++;
+                            break;
+                        case 'moving':
+                            let progress = (simClock - currentBlock.start) / (currentBlock.end - currentBlock.start);
+                            progress = Math.max(0, Math.min(1, progress));
+                            car.x = lerp(pos.start.x, pos.end.x, progress);
+                            car.y = lerp(pos.start.y, pos.end.y, progress);
+                            break;
+                        case 'finished':
+                            // Animate off-screen
+                            car.x = lerp(car.x, pos.exit.x, 0.1);
+                            car.y = lerp(car.y, pos.exit.y, 0.1);
+                            break;
+                    } 
+                    
+                    // Don't draw if initial
+                    if (car.status !== 'initial') {
+                        drawCar(ctx, car);
+                    }
+                });
+
+                // --- 5. Loop ---
+                if (simulationRunning) {
+                    animationFrameId = requestAnimationFrame(animationLoop);
+                }
+            }
+            
+            // --- Auto-populate and Initial Draw ---
+            function loadSampleData() {
+                processList = [
+                    { id: 1, name: 'Ambulance', direction: 'north', arrival: 0, burst: 4, priority: 1, remaining: 4, colorClass: 'bg-red-500', colorHex: '#ef4444', isCompleted: false, completionTime: 0, turnaroundTime: 0, waitingTime: 0 },
+                    { id: 2, name: 'Car A', direction: 'east', arrival: 1, burst: 3, priority: 3, remaining: 3, colorClass: 'bg-blue-500', colorHex: '#3b82f6', isCompleted: false, completionTime: 0, turnaroundTime: 0, waitingTime: 0 },
+                    { id: 3, name: 'Bus', direction: 'south', arrival: 2, burst: 5, priority: 4, remaining: 5, colorClass: 'bg-yellow-500', colorHex: '#eab308', isCompleted: false, completionTime: 0, turnaroundTime: 0, waitingTime: 0 },
+                    { id: 4, name: 'Car B', direction: 'north', arrival: 4, burst: 2, priority: 2, remaining: 2, colorClass: 'bg-green-500', colorHex: '#22c55e', isCompleted: false, completionTime: 0, turnaroundTime: 0, waitingTime: 0 },
+                    { id: 5, name: 'Car C', direction: 'west', arrival: 5, burst: 3, priority: 3, remaining: 3, colorClass: 'bg-purple-500', colorHex: '#a855f7', isCompleted: false, completionTime: 0, turnaroundTime: 0, waitingTime: 0 },
+                ];
+                processIdCounter = 6;
+                updateVehicleQueues();
+            }
+            
+            loadSampleData();
+            resizeCanvas();
+            drawIntersection(ctx, canvas.width, canvas.height, null);
+            
+            window.addEventListener('resize', () => {
+                if (!simulationRunning) {
+                    resizeCanvas();
+                    drawIntersection(ctx, canvas.width, canvas.height, null);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
+
